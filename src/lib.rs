@@ -168,18 +168,21 @@ impl LifetimeUnifier {
 impl VisitMut for LifetimeUnifier {
     fn visit_type_reference_mut(&mut self, i: &mut syn::TypeReference) {
         self.change_lifetime_to_a(&mut i.lifetime);
+        syn::visit_mut::visit_type_reference_mut(self, i);
     }
 
     fn visit_lifetime_mut(&mut self, i: &mut syn::Lifetime) {
         if i.ident != "static" {
             *i = lt(format_ident!("ul_async_trait"));
         }
+        syn::visit_mut::visit_lifetime_mut(self, i);
     }
 
     fn visit_receiver_kind_mut(&mut self, i: &mut syn::ReceiverKind) {
         if let ReceiverKind::Reference(_, lt, _) = i {
             self.change_lifetime_to_a(lt);
         }
+        syn::visit_mut::visit_receiver_kind_mut(self, i);
     }
 }
 
@@ -481,6 +484,7 @@ impl VisitMut for SelfFixerUpper<'_> {
         if i.ident == Ident::from(SelfValue::default()) {
             i.ident = format_ident!("slf");
         }
+        syn::visit_mut::visit_pat_ident_mut(self, i);
     }
 
     fn visit_pat_tuple_struct_mut(&mut self, i: &mut syn::PatTupleStruct) {
@@ -649,24 +653,30 @@ pub fn async_trait(_attr: TokenStream, item: TokenStream) -> TokenStream {
             ReturnType::Type(_, ref ty) => (**ty).clone(),
         };
 
-        let inner_fn_where_clause = Some(WhereClause {
-            where_token: Where::default(),
-            predicates: f
-                .sig
-                .generics
-                .where_clause
-                .iter()
-                .flat_map(|w| &w.predicates)
-                .chain(
-                    input
-                        .generics
-                        .where_clause
-                        .iter()
-                        .flat_map(|w| &w.predicates),
-                )
-                .cloned()
-                .collect(),
-        });
+        let inner_fn_predicates = f
+            .sig
+            .generics
+            .where_clause
+            .iter()
+            .flat_map(|w| &w.predicates)
+            .chain(
+                input
+                    .generics
+                    .where_clause
+                    .iter()
+                    .flat_map(|w| &w.predicates),
+            )
+            .cloned()
+            .collect::<Punctuated<_, _>>();
+
+        let inner_fn_where_clause = if inner_fn_predicates.is_empty() {
+            None
+        } else {
+            Some(WhereClause {
+                where_token: Where::default(),
+                predicates: inner_fn_predicates,
+            })
+        };
 
         let inner_fn_generics = Generics {
             lt_token: Some(Lt::default()),

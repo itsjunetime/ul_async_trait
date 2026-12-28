@@ -1,6 +1,6 @@
 [package]
 name = "ul_async_trait"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 license = "MPL-2.0"
 rust-version = "1.88"
@@ -15,7 +15,7 @@ proc-macro = true
 
 [dependencies]
 syn = { version = "3", features = [ "full", "visit-mut", "visit" ] }
-proc-macro2 = "1"
+proc-macro2 = "^1.0.104"
 quote = "1"
 
 [dev-dependencies]
